@@ -12,32 +12,25 @@ A desktop app (Tauri) with a React + TypeScript UI and a Rust backend that can:
 
 Early setup and scaffolding.
 
-## Run locally (macOS)
+## Setup (macOS)
 
-Prereqs:
-- Node.js 18+ (or 20/22/24)
-- Rust toolchain (`rustup`)
-- Xcode Command Line Tools (`xcode-select --install`)
-
-Steps:
 ```sh
 git clone <your-repo-url>
 cd smart-cleaner
 npm install
+```
+
+## Run (macOS)
+
+```sh
 npm run tauri dev
 ```
 
-### One-command setup (macOS)
+## Stop (macOS)
 
-```sh
-./scripts/setup-macos.sh
-```
+Press `Ctrl+C` in the terminal running `npm run tauri dev`.
 
-### Stop the app
-
-- In the terminal running `npm run tauri dev`, press `Ctrl+C`.
-
-### Cleanup / undo local setup
+## Cleanup (macOS)
 
 ```sh
 ./scripts/cleanup-macos.sh

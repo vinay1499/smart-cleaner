@@ -5,13 +5,6 @@ bold() { printf "\n\033[1m%s\033[0m\n" "$1"; }
 
 bold "Smart Cleaner macOS setup"
 
-if ! xcode-select -p >/dev/null 2>&1; then
-  bold "Installing Xcode Command Line Tools"
-  xcode-select --install || true
-  echo "If prompted, finish the installer and re-run this script."
-  exit 0
-fi
-
 if ! command -v brew >/dev/null 2>&1; then
   bold "Homebrew not found"
   echo "Install Homebrew first: https://brew.sh"
