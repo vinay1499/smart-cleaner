@@ -17,6 +17,7 @@ Early setup and scaffolding.
 ```sh
 git clone <your-repo-url>
 cd smart-cleaner
+./scripts/install-dependencies-macos.sh
 npm install
 ```
 
