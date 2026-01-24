@@ -13,4 +13,4 @@ bold "Removing node_modules and build outputs"
 rm -rf node_modules dist src-tauri/target
 
 bold "Cleanup complete"
-echo "Note: this does not uninstall Homebrew, Node, Rust, or Xcode tools."
+echo "Note: this does not uninstall Homebrew, Node, Rust"
