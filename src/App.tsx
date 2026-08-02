@@ -82,6 +82,44 @@ function parseOptionalNumber(value: string) {
   return Math.floor(parsed);
 }
 
+type PageItem = number | "ellipsis";
+
+function getPaginationItems(current: number, total: number): PageItem[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+
+  const pages = new Set<number>();
+  pages.add(1);
+  pages.add(total);
+
+  let windowStart = Math.max(1, current - 1);
+  let windowEnd = Math.min(total, current + 1);
+
+  if (current <= 2) {
+    windowStart = 1;
+    windowEnd = Math.min(total, 3);
+  } else if (current >= total - 1) {
+    windowStart = Math.max(1, total - 2);
+    windowEnd = total;
+  }
+
+  for (let page = windowStart; page <= windowEnd; page += 1) {
+    pages.add(page);
+  }
+
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const items: PageItem[] = [];
+  for (let index = 0; index < sorted.length; index += 1) {
+    const page = sorted[index];
+    if (index > 0 && page - sorted[index - 1] > 1) {
+      items.push("ellipsis");
+    }
+    items.push(page);
+  }
+  return items;
+}
+
 function App() {
   const isTauriApp = isTauri();
   const [folderPath, setFolderPath] = useState<string | null>(null);
@@ -89,23 +127,53 @@ function App() {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [results, setResults] = useState<FileEntry[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 50;
+  const [pageSize, setPageSize] = useState(50);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isCleaning, setIsCleaning] = useState(false);
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const isSearchActive = trimmedQuery.length > 0;
+
+  const filteredResults = useMemo(() => {
+    if (!trimmedQuery) return results;
+    return results.filter(
+      (entry) =>
+        entry.name.toLowerCase().includes(trimmedQuery) ||
+        entry.path.toLowerCase().includes(trimmedQuery)
+    );
+  }, [results, trimmedQuery]);
+
+  const filteredSize = useMemo(
+    () => filteredResults.reduce((sum, entry) => sum + entry.size_bytes, 0),
+    [filteredResults]
+  );
 
   const totalSize = useMemo(
     () => results.reduce((sum, entry) => sum + entry.size_bytes, 0),
     [results]
   );
 
-  const totalPages = Math.max(1, Math.ceil(results.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredResults.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
-  const pageResults = results.slice(pageStart, pageStart + pageSize);
+  const pageResults = filteredResults.slice(pageStart, pageStart + pageSize);
   const allSelected =
     pageResults.length > 0 && pageResults.every((entry) => selected.has(entry.path));
+  const paginationItems = getPaginationItems(currentPage, totalPages);
+
+  const updateSearchQuery = (value: string) => {
+    setSearchQuery(value);
+    setSelected(new Set());
+    setCurrentPage(1);
+  };
+
+  const updatePageSize = (value: number) => {
+    setPageSize(value);
+    setCurrentPage(1);
+  };
 
   const handlePickFolder = async () => {
     setError("");
@@ -122,6 +190,7 @@ function App() {
       setPathInput(picked);
       setResults([]);
       setSelected(new Set());
+      setSearchQuery("");
       setCurrentPage(1);
       setStatus("Folder selected. Scanning...");
       await handleScan(picked);
@@ -149,6 +218,7 @@ function App() {
       const files = (await invoke("scan_files", args)) as FileEntry[];
       setResults(files);
       setSelected(new Set());
+      setSearchQuery("");
       setCurrentPage(1);
       setStatus(`Scan complete. ${files.length} files found.`);
     } catch (err) {
@@ -181,6 +251,7 @@ function App() {
     setPathInput(path);
     setResults([]);
     setSelected(new Set());
+    setSearchQuery("");
     setCurrentPage(1);
     setStatus("Opening folder...");
     await handleScan(path);
@@ -285,8 +356,16 @@ function App() {
         <div className="status-chip path">
           {folderPath ?? "No folder selected"}
         </div>
-        <div className="status-chip">{results.length} files</div>
-        <div className="status-chip">{formatBytes(totalSize)}</div>
+        <div className="status-chip">
+          {isSearchActive
+            ? `${filteredResults.length} of ${results.length} files`
+            : `${results.length} files`}
+        </div>
+        <div className="status-chip">
+          {isSearchActive
+            ? `${formatBytes(filteredSize)} of ${formatBytes(totalSize)}`
+            : formatBytes(totalSize)}
+        </div>
       </section>
 
       <div className="path-bar">
@@ -411,6 +490,51 @@ function App() {
               </button>
             </div>
           </div>
+          <div className="results-search">
+            <div className="results-search-field">
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) =>
+                  updateSearchQuery((event.target as HTMLInputElement).value)
+                }
+                placeholder="Search by name or path…"
+                aria-label="Search by name or path"
+              />
+              {searchQuery && (
+                <button
+                  className="button ghost results-search-clear"
+                  type="button"
+                  onClick={() => updateSearchQuery("")}
+                  aria-label="Clear search"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="results-search-pagesize">
+              <label htmlFor="page-size">Show</label>
+              <select
+                id="page-size"
+                value={pageSize}
+                onChange={(event) =>
+                  updatePageSize(Number((event.target as HTMLSelectElement).value))
+                }
+                aria-label="Rows per page"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+              <span>entries</span>
+            </div>
+          </div>
+          {isSearchActive && (
+            <p className="results-search-count">
+              Showing {filteredResults.length} of {results.length}
+            </p>
+          )}
           <div className="results-table">
             <div className="table-row table-header">
               <span>
@@ -430,6 +554,10 @@ function App() {
             {results.length === 0 ? (
               <div className="table-row table-empty">
                 <span>No scan results yet. Pick a folder to begin.</span>
+              </div>
+            ) : filteredResults.length === 0 ? (
+              <div className="table-row table-empty">
+                <span>No files match your search.</span>
               </div>
             ) : (
               pageResults.map((entry) => (
@@ -463,27 +591,39 @@ function App() {
               ))
             )}
           </div>
-          {results.length > pageSize && (
-            <div className="pagination">
-              <button
-                className="button ghost"
-                type="button"
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
-              >
-                First
-              </button>
+          {filteredResults.length > pageSize && (
+            <div className="pagination pagination-numbered">
               <button
                 className="button ghost"
                 type="button"
                 onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                 disabled={currentPage === 1}
+                aria-label="Previous page"
               >
-                Prev
+                «
               </button>
-              <span className="page-status">
-                Page {currentPage} of {totalPages}
-              </span>
+              {paginationItems.map((item, index) =>
+                item === "ellipsis" ? (
+                  <span
+                    key={`ellipsis-${index}`}
+                    className="pagination-ellipsis"
+                    aria-hidden="true"
+                  >
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    className={`button ${item === currentPage ? "primary" : "ghost"}`}
+                    type="button"
+                    onClick={() => setCurrentPage(item)}
+                    aria-label={`Page ${item}`}
+                    aria-current={item === currentPage ? "page" : undefined}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
               <button
                 className="button ghost"
                 type="button"
@@ -491,16 +631,9 @@ function App() {
                   setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 disabled={currentPage === totalPages}
+                aria-label="Next page"
               >
-                Next
-              </button>
-              <button
-                className="button ghost"
-                type="button"
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages}
-              >
-                Last
+                »
               </button>
             </div>
           )}
