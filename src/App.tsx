@@ -147,16 +147,6 @@ function App() {
     );
   }, [results, trimmedQuery]);
 
-  const filteredSize = useMemo(
-    () => filteredResults.reduce((sum, entry) => sum + entry.size_bytes, 0),
-    [filteredResults]
-  );
-
-  const totalSize = useMemo(
-    () => results.reduce((sum, entry) => sum + entry.size_bytes, 0),
-    [results]
-  );
-
   const totalPages = Math.max(1, Math.ceil(filteredResults.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
   const pageResults = filteredResults.slice(pageStart, pageStart + pageSize);
@@ -352,22 +342,6 @@ function App() {
         </div>
       </header>
 
-      <section className="status-bar">
-        <div className="status-chip path">
-          {folderPath ?? "No folder selected"}
-        </div>
-        <div className="status-chip">
-          {isSearchActive
-            ? `${filteredResults.length} of ${results.length} files`
-            : `${results.length} files`}
-        </div>
-        <div className="status-chip">
-          {isSearchActive
-            ? `${formatBytes(filteredSize)} of ${formatBytes(totalSize)}`
-            : formatBytes(totalSize)}
-        </div>
-      </section>
-
       <div className="path-bar">
         <input
           className="path-input"
@@ -512,6 +486,18 @@ function App() {
                 </button>
               )}
             </div>
+            <span className="results-file-count">
+              {isSearchActive ? (
+                <>
+                  <strong>{filteredResults.length}</strong> of {results.length}{" "}
+                  files
+                </>
+              ) : (
+                <>
+                  <strong>{results.length}</strong> files
+                </>
+              )}
+            </span>
             <div className="results-search-pagesize">
               <label htmlFor="page-size">Show</label>
               <select
@@ -530,11 +516,6 @@ function App() {
               <span>entries</span>
             </div>
           </div>
-          {isSearchActive && (
-            <p className="results-search-count">
-              Showing {filteredResults.length} of {results.length}
-            </p>
-          )}
           <div className="results-table">
             <div className="table-row table-header">
               <span>
